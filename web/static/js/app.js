@@ -33,6 +33,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const actionBar = document.getElementById("action-bar");
   const queueCount = document.getElementById("queue-count");
   const queueStatus = document.getElementById("queue-status");
+  const autoDownloadCheck = document.getElementById("auto-download-check");
   const convertAllBtn = document.getElementById("convert-all-btn");
   const downloadZipBtn = document.getElementById("download-zip-btn");
   const zipCount = document.getElementById("zip-count");
@@ -278,7 +279,7 @@ document.addEventListener("DOMContentLoaded", () => {
     isConverting = false;
     convertAllBtn.disabled = false;
     clearAllBtn.disabled = false;
-    convertAllBtn.innerHTML = "<span>🚀 Convert All Images</span>";
+    convertAllBtn.innerHTML = "<span>⚡ 1-Click Convert & Download All</span>";
     batchStatusText.textContent = "Batch Complete!";
     document.getElementById("batch-status-icon").className = "";
     document.getElementById("batch-status-icon").textContent = "✅";
@@ -287,6 +288,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (convertedResults.length > 0) {
       downloadZipBtn.classList.remove("hidden");
       zipCount.textContent = convertedResults.length;
+
+      // 1-Click Auto Download All if enabled
+      if (autoDownloadCheck && autoDownloadCheck.checked) {
+        batchStatusText.textContent = "Batch Complete! Auto-downloading...";
+        await triggerBatchDownload();
+      }
     }
   });
 
@@ -373,10 +380,23 @@ document.addEventListener("DOMContentLoaded", () => {
     resultsList.prepend(card);
   }
 
-  // 6. Instant Download All as ZIP (No re-upload needed)
-  downloadZipBtn.addEventListener("click", async () => {
+  // 6. One-Click Download All Function (Handles Single JPG or Consolidated ZIP)
+  async function triggerBatchDownload() {
     if (convertedResults.length === 0) return;
 
+    // If only 1 file was converted, download that single JPG directly
+    if (convertedResults.length === 1) {
+      const item = convertedResults[0];
+      const a = document.createElement("a");
+      a.href = item.download_url;
+      a.download = item.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return;
+    }
+
+    // For multiple files, bundle into instant ZIP
     downloadZipBtn.innerHTML = "<span>⏳ Packaging ZIP...</span>";
     downloadZipBtn.disabled = true;
 
@@ -402,10 +422,12 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (err) {
       alert("Failed to download ZIP: " + err.message);
     } finally {
-      downloadZipBtn.innerHTML = `<span>📦 Download All as ZIP (${convertedResults.length})</span>`;
+      downloadZipBtn.innerHTML = `<span>📦 Download ZIP (${convertedResults.length})</span>`;
       downloadZipBtn.disabled = false;
     }
-  });
+  }
+
+  downloadZipBtn.addEventListener("click", triggerBatchDownload);
 
   // 7. Search Filter in Converted Results
   if (searchInput) {

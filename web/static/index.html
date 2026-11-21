@@ -176,16 +176,20 @@
         <div class="stats-summary">
           <span id="queue-count">0 files queued</span>
           <span id="queue-status" class="status-badge">Ready</span>
+          <label class="auto-download-toggle" title="Automatically trigger ZIP download as soon as conversion finishes">
+            <input type="checkbox" id="auto-download-check" checked>
+            <span>⚡ Auto-download ZIP on complete</span>
+          </label>
         </div>
         <div class="action-buttons">
-          <button id="convert-all-btn" class="btn btn-primary">
-            <span>🚀 Convert All Images</span>
+          <button id="convert-all-btn" class="btn btn-primary-glow">
+            <span>⚡ 1-Click Convert & Download All</span>
           </button>
           <button id="download-zip-btn" class="btn btn-success hidden">
-            <span>📦 Download All as ZIP (<span id="zip-count">0</span>)</span>
+            <span>📦 Download ZIP (<span id="zip-count">0</span>)</span>
           </button>
           <button id="clear-all-btn" class="btn btn-ghost">
-            <span>Clear Queue</span>
+            <span>Clear</span>
           </button>
         </div>
       </div>
