@@ -69,7 +69,7 @@ def load_image_with_metadata(
     original_size = len(data)
     stream = io.BytesIO(data)
     img = Image.open(stream)
-    
+
     metadata = {
         "format": img.format,
         "mode": img.mode,
@@ -78,7 +78,7 @@ def load_image_with_metadata(
         "exif": img.info.get("exif"),
         "icc_profile": img.info.get("icc_profile")
     }
-    
+
     return img, metadata, original_size
 
 
@@ -214,7 +214,7 @@ def convert_heic_to_jpg(
             new_w = max(16, int(img.width * current_factor))
             new_h = max(16, int(img.height * current_factor))
             resized = img.resize((new_w, new_h), Image.Resampling.LANCZOS)
-            
+
             c_data, q_found, sz = binary_search_jpeg_quality(
                 resized,
                 target_bytes=target_bytes,
@@ -260,3 +260,4 @@ def convert_heic_to_jpg(
         icc_preserved="icc_profile" in save_kwargs,
         scaling_factor=scaling_factor
     )
+

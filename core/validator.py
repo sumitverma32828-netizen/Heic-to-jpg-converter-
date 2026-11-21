@@ -37,3 +37,4 @@ def inspect_image_header(data: bytes) -> dict:
         "byte_count": len(data),
         "header_hex": first_bytes_hex
     }
+

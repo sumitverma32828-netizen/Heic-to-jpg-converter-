@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HEIC to JPG Converter — Exact MB & Lossless Quality</title>
+  <title>HEIC to JPG Converter — High-Volume Batch & Exact MB</title>
   <link rel="stylesheet" href="/static/css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,11 +14,11 @@
     <!-- Header -->
     <header class="app-header">
       <div class="logo-badge">
-        <span class="icon">✨</span>
-        <span class="version">v1.0.0</span>
+        <span class="icon">⚡</span>
+        <span class="version">High-Speed Multi-Core Batch v1.1</span>
       </div>
-      <h1 class="gradient-text">HEIC to JPG Converter</h1>
-      <p class="subtitle">Convert Apple HEIC photos into JPG in <strong>exact MB</strong> without sacrificing visual quality, colors, or camera metadata.</p>
+      <h1 class="gradient-text">HEIC to JPG Batch Converter</h1>
+      <p class="subtitle">Convert <strong>unlimited HEIC images or entire folders</strong> in parallel to JPG in <strong>exact MB</strong> without losing image quality or color vibrancy.</p>
     </header>
 
     <!-- Main Card -->
@@ -41,11 +41,11 @@
 
       <!-- Controls Configuration Panel -->
       <div class="config-panel">
-        <!-- Target Size Controls (Only shown for target_size mode) -->
+        <!-- Target Size Controls -->
         <div id="target-size-section" class="panel-section">
           <div class="section-header">
-            <label class="section-label">Target File Size</label>
-            <span class="badge-hint">Binary Search Quality Optimization</span>
+            <label class="section-label">Target File Size (Applied to All Images)</label>
+            <span class="badge-hint">Binary Search + Zero-Loss Padding</span>
           </div>
           
           <div class="input-row">
@@ -75,7 +75,7 @@
             </label>
             <div class="toggle-desc">
               <strong>Exact Byte Match</strong>
-              <span>Applies standard non-destructive JPEG comment padding so file size matches the target byte count precisely with 100% pixel fidelity.</span>
+              <span>Applies standard non-destructive JPEG comment padding so each file matches your target byte count precisely.</span>
             </div>
           </div>
         </div>
@@ -86,7 +86,7 @@
             <span class="banner-icon">💡</span>
             <div>
               <strong>Maximum Visual Fidelity Mode</strong>
-              <p>Converts HEIC at 98–100% quality using 4:4:4 chroma subsampling (no color subsampling or bleeding) while fully preserving Display P3 color gamut and EXIF metadata.</p>
+              <p>Converts all images at 98–100% quality using 4:4:4 chroma subsampling (no color subsampling or bleeding) while fully preserving Display P3 color gamut and EXIF metadata.</p>
             </div>
           </div>
         </div>
@@ -97,18 +97,22 @@
             <span class="banner-icon">⚡</span>
             <div>
               <strong>Original Size Parity Mode</strong>
-              <p>Automatically measures each incoming HEIC file and optimizes the JPG output to match its exact original byte size.</p>
+              <p>Automatically measures each incoming HEIC file individually and optimizes its JPG output to match its exact original byte size.</p>
             </div>
           </div>
         </div>
 
         <!-- Advanced Options Accordion -->
         <details class="advanced-details">
-          <summary>⚙️ Advanced Fidelity & Color Settings</summary>
+          <summary>⚙️ Advanced Multi-Threading & Fidelity Settings</summary>
           <div class="advanced-grid">
+            <div class="slider-row">
+              <label for="opt-concurrency"><strong>Parallel Workers:</strong> <span id="concurrency-val">6</span> threads</label>
+              <input type="range" id="opt-concurrency" min="2" max="16" value="6" step="1">
+            </div>
             <label class="checkbox-label">
               <input type="checkbox" id="opt-exif" checked>
-              <span>Preserve EXIF & Camera Metadata (Date, GPS, Aperture)</span>
+              <span>Preserve EXIF & Camera Metadata (Date, GPS, Aperture, Orientation)</span>
             </label>
             <label class="checkbox-label">
               <input type="checkbox" id="opt-icc" checked>
@@ -117,7 +121,7 @@
             <div class="select-label-group">
               <label for="opt-subsampling">Chroma Subsampling:</label>
               <select id="opt-subsampling">
-                <option value="0" selected>4:4:4 (Sharpest details, zero color downsampling)</option>
+                <option value="0" selected>4:4:4 (Highest sharpness, zero color degradation)</option>
                 <option value="1">4:2:2 (Balanced)</option>
                 <option value="2">4:2:0 (Standard web JPEG)</option>
               </select>
@@ -129,19 +133,45 @@
       <!-- Drag & Drop Zone -->
       <div id="drop-zone" class="drop-zone">
         <input type="file" id="file-input" accept=".heic,.heif,.HEIC,.HEIF" multiple class="file-hidden">
+        <input type="file" id="folder-input" webkitdirectory directory multiple class="file-hidden">
         <div class="drop-content">
-          <div class="upload-icon">📁</div>
-          <h3>Drag and drop your HEIC / HEIF files here</h3>
-          <p>or <button type="button" id="browse-btn" class="browse-link">browse from your computer</button></p>
+          <div class="upload-icon">📂</div>
+          <h3>Drag and drop unlimited HEIC photos or folders</h3>
+          <p>Drop 1, 50, or 500+ images here, or choose an option below:</p>
+          <div class="picker-buttons">
+            <button type="button" id="browse-btn" class="btn btn-secondary">📄 Select Files</button>
+            <button type="button" id="browse-folder-btn" class="btn btn-secondary">📁 Select Entire Folder</button>
+          </div>
           <div class="file-type-tags">
-            <span class="tag">iPhone .HEIC</span>
-            <span class="tag">Apple ProRAW / HEIF</span>
-            <span class="tag">Multi-File Batch</span>
+            <span class="tag">Multi-File Unlimited</span>
+            <span class="tag">Folder Recursive Scan</span>
+            <span class="tag">iPhone .HEIC / ProRAW</span>
           </div>
         </div>
       </div>
 
-      <!-- Progress & Batch Action Bar -->
+      <!-- Live Batch Progress Dashboard -->
+      <div id="batch-progress-card" class="batch-progress-card hidden">
+        <div class="progress-header">
+          <div class="progress-title">
+            <span id="batch-status-icon" class="spin">⏳</span>
+            <strong id="batch-status-text">Converting Batch...</strong>
+          </div>
+          <div class="progress-stats">
+            <span id="batch-speed-text">0.0 files/s</span>
+            <span id="batch-counter">0 / 0</span>
+          </div>
+        </div>
+        <div class="progress-bar-container">
+          <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+        </div>
+        <div class="progress-subtext">
+          <span id="batch-percent">0% completed</span>
+          <span id="batch-eta">Estimated remaining: --</span>
+        </div>
+      </div>
+
+      <!-- Action Bar -->
       <div id="action-bar" class="action-bar hidden">
         <div class="stats-summary">
           <span id="queue-count">0 files queued</span>
@@ -149,20 +179,25 @@
         </div>
         <div class="action-buttons">
           <button id="convert-all-btn" class="btn btn-primary">
-            <span>🚀 Convert All</span>
+            <span>🚀 Convert All Images</span>
           </button>
-          <button id="download-zip-btn" class="btn btn-secondary hidden">
-            <span>📦 Download All as ZIP</span>
+          <button id="download-zip-btn" class="btn btn-success hidden">
+            <span>📦 Download All as ZIP (<span id="zip-count">0</span>)</span>
           </button>
           <button id="clear-all-btn" class="btn btn-ghost">
-            <span>Clear</span>
+            <span>Clear Queue</span>
           </button>
         </div>
       </div>
 
       <!-- Results Grid -->
       <div id="results-container" class="results-container hidden">
-        <h3>Converted Images</h3>
+        <div class="results-header">
+          <h3>Converted Images (<span id="converted-count-badge">0</span>)</h3>
+          <div class="results-search">
+            <input type="text" id="search-input" placeholder="🔍 Filter by name...">
+          </div>
+        </div>
         <div id="results-list" class="results-list"></div>
       </div>
     </main>
@@ -170,24 +205,24 @@
     <!-- Feature Highlights Footer -->
     <footer class="app-footer">
       <div class="footer-feature">
+        <span class="feat-icon">⚡</span>
+        <div>
+          <h4>Massive Parallel Processing</h4>
+          <p>Converts batches concurrently across your machine's 12 CPU cores.</p>
+        </div>
+      </div>
+      <div class="footer-feature">
         <span class="feat-icon">🎯</span>
         <div>
-          <h4>Exact MB Target</h4>
-          <p>Binary search + non-destructive COM padding achieves exact byte count.</p>
+          <h4>Exact Target MB Sizing</h4>
+          <p>Binary search + non-destructive COM padding ensures exact byte matching.</p>
         </div>
       </div>
       <div class="footer-feature">
         <span class="feat-icon">🎨</span>
         <div>
-          <h4>Vibrant Display P3 Colors</h4>
-          <p>Preserves Apple color profiles so images don't look dull or washed out.</p>
-        </div>
-      </div>
-      <div class="footer-feature">
-        <span class="feat-icon">📷</span>
-        <div>
-          <h4>Full EXIF Metadata</h4>
-          <p>Retains capture date, lens parameters, GPS geotags, and proper orientation.</p>
+          <h4>Zero Color Loss</h4>
+          <p>Retains Display P3 color gamut and 4:4:4 chroma subsampling.</p>
         </div>
       </div>
     </footer>
