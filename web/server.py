@@ -1,0 +1,190 @@
+"""FastAPI Web Server for HEIC to JPG Converter."""
+
+import io
+import uuid
+import zipfile
+from typing import Optional, List
+from pathlib import Path
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks
+from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from core.converter import convert_heic_to_jpg, ConversionResult
+
+app = FastAPI(
+    title="HEIC to JPG High-Quality Converter",
+    description="Convert HEIC images to high-fidelity JPG with exact MB target sizing.",
+    version="1.0.0"
+)
+
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+TEMP_STORAGE = {}
+
+# Ensure static directories exist
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
+(STATIC_DIR / "css").mkdir(parents=True, exist_ok=True)
+(STATIC_DIR / "js").mkdir(parents=True, exist_ok=True)
+
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/", response_class=HTMLResponse)
+async def serve_index():
+    index_file = STATIC_DIR / "index.html"
+    if not index_file.exists():
+        raise HTTPException(status_code=404, detail="Frontend index.html not found.")
+    with open(index_file, "r", encoding="utf-8") as f:
+        return HTMLResponse(content=f.read())
+
+
+@app.get("/api/health")
+async def health_check():
+    return {"status": "ok", "service": "HEIC to JPG Converter", "version": "1.0.0"}
+
+
+@app.post("/api/convert")
+async def api_convert_single(
+    file: UploadFile = File(...),
+    mode: str = Form("target_size"),  # 'target_size', 'lossless', 'match_original'
+    target_mb: Optional[float] = Form(None),
+    target_kb: Optional[float] = Form(None),
+    exact_bytes: bool = Form(True),
+    quality: Optional[int] = Form(None),
+    chroma_subsampling: int = Form(0),
+    preserve_exif: bool = Form(True),
+    preserve_icc: bool = Form(True)
+):
+    try:
+        content = await file.read()
+        orig_filename = Path(file.filename).stem
+
+        # Resolve target size based on mode
+        chosen_target_mb = None
+        if mode == "lossless":
+            chosen_target_mb = None
+            quality = quality or 98
+        elif mode == "match_original":
+            chosen_target_mb = len(content) / (1024 * 1024)
+        elif mode == "target_size":
+            if target_kb is not None and target_kb > 0:
+                chosen_target_mb = target_kb / 1024.0
+            elif target_mb is not None and target_mb > 0:
+                chosen_target_mb = target_mb
+            else:
+                chosen_target_mb = 2.0  # Default 2 MB
+
+        result: ConversionResult = convert_heic_to_jpg(
+            content,
+            target_mb=chosen_target_mb,
+            exact_bytes=exact_bytes if mode != "lossless" else False,
+            quality=quality,
+            chroma_subsampling=chroma_subsampling,
+            preserve_exif=preserve_exif,
+            preserve_icc=preserve_icc
+        )
+
+        file_id = str(uuid.uuid4())
+        out_filename = f"{orig_filename}.jpg"
+        TEMP_STORAGE[file_id] = {
+            "filename": out_filename,
+            "data": result.data,
+            "mime": "image/jpeg"
+        }
+
+        return JSONResponse({
+            "success": True,
+            "file_id": file_id,
+            "filename": out_filename,
+            "original_filename": file.filename,
+            "original_bytes": result.original_bytes,
+            "final_bytes": result.final_bytes,
+            "original_mb": round(result.original_mb, 3),
+            "final_mb": round(result.final_mb, 3),
+            "target_mb": round(result.target_mb, 3) if result.target_mb else None,
+            "quality_used": result.quality_used,
+            "padded_bytes": result.padded_bytes,
+            "is_exact_match": result.is_exact_match,
+            "width": result.width,
+            "height": result.height,
+            "scaling_factor": round(result.scaling_factor, 2),
+            "exif_preserved": result.exif_preserved,
+            "icc_preserved": result.icc_preserved,
+            "download_url": f"/api/download/{file_id}"
+        })
+
+    except Exception as e:
+        return JSONResponse(status_code=400, content={"success": False, "error": str(e)})
+
+
+@app.get("/api/download/{file_id}")
+async def download_converted_file(file_id: str):
+    item = TEMP_STORAGE.get(file_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="File not found or expired.")
+    
+    return StreamingResponse(
+        io.BytesIO(item["data"]),
+        media_type="image/jpeg",
+        headers={"Content-Disposition": f'attachment; filename="{item["filename"]}"'}
+    )
+
+
+@app.post("/api/convert-batch")
+async def api_convert_batch(
+    files: List[UploadFile] = File(...),
+    mode: str = Form("target_size"),
+    target_mb: Optional[float] = Form(None),
+    target_kb: Optional[float] = Form(None),
+    exact_bytes: bool = Form(True),
+    quality: Optional[int] = Form(None),
+    chroma_subsampling: int = Form(0),
+    preserve_exif: bool = Form(True),
+    preserve_icc: bool = Form(True)
+):
+    """Convert multiple HEIC files and return a downloadable ZIP file directly."""
+    if not files:
+        raise HTTPException(status_code=400, detail="No files provided.")
+
+    zip_buffer = io.BytesIO()
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+        for f in files:
+            try:
+                content = await f.read()
+                stem = Path(f.filename).stem
+
+                chosen_target_mb = None
+                if mode == "lossless":
+                    chosen_target_mb = None
+                    eff_quality = quality or 98
+                elif mode == "match_original":
+                    chosen_target_mb = len(content) / (1024 * 1024)
+                    eff_quality = quality
+                else:
+                    eff_quality = quality
+                    if target_kb is not None and target_kb > 0:
+                        chosen_target_mb = target_kb / 1024.0
+                    elif target_mb is not None and target_mb > 0:
+                        chosen_target_mb = target_mb
+                    else:
+                        chosen_target_mb = 2.0
+
+                res = convert_heic_to_jpg(
+                    content,
+                    target_mb=chosen_target_mb,
+                    exact_bytes=exact_bytes if mode != "lossless" else False,
+                    quality=eff_quality,
+                    chroma_subsampling=chroma_subsampling,
+                    preserve_exif=preserve_exif,
+                    preserve_icc=preserve_icc
+                )
+                zip_file.writestr(f"{stem}.jpg", res.data)
+            except Exception:
+                continue
+
+    zip_buffer.seek(0)
+    return StreamingResponse(
+        zip_buffer,
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="converted_heic_images.zip"'}
+    )

@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Tests & temporary generated files
+tests/fixtures/*.jpg
+tests/fixtures/*.heic
+test.heic
+
+# Node / Dependencies
+node_modules/
+.env
+
+# Build outputs
+dist/
+build/
+*.exe
+
+# IDE
+.vscode/
+.idea/
+.DS_Store

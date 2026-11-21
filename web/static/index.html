@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HEIC to JPG Converter — Exact MB & Lossless Quality</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-badge">
+        <span class="icon">✨</span>
+        <span class="version">v1.0.0</span>
+      </div>
+      <h1 class="gradient-text">HEIC to JPG Converter</h1>
+      <p class="subtitle">Convert Apple HEIC photos into JPG in <strong>exact MB</strong> without sacrificing visual quality, colors, or camera metadata.</p>
+    </header>
+
+    <!-- Main Card -->
+    <main class="main-card">
+      <!-- Mode Selection Tabs -->
+      <div class="tabs-container">
+        <button class="tab-btn active" data-mode="target_size">
+          <span class="tab-icon">🎯</span>
+          <span class="tab-text">Target File Size (Exact MB)</span>
+        </button>
+        <button class="tab-btn" data-mode="lossless">
+          <span class="tab-icon">💎</span>
+          <span class="tab-text">Visually Lossless (Max Quality)</span>
+        </button>
+        <button class="tab-btn" data-mode="match_original">
+          <span class="tab-icon">🔄</span>
+          <span class="tab-text">Match Original Size</span>
+        </button>
+      </div>
+
+      <!-- Controls Configuration Panel -->
+      <div class="config-panel">
+        <!-- Target Size Controls (Only shown for target_size mode) -->
+        <div id="target-size-section" class="panel-section">
+          <div class="section-header">
+            <label class="section-label">Target File Size</label>
+            <span class="badge-hint">Binary Search Quality Optimization</span>
+          </div>
+          
+          <div class="input-row">
+            <div class="number-input-group">
+              <input type="number" id="target-value" value="2.0" step="0.1" min="0.05" max="100.0">
+              <select id="target-unit">
+                <option value="MB" selected>MB</option>
+                <option value="KB">KB</option>
+              </select>
+            </div>
+
+            <!-- Quick Presets -->
+            <div class="preset-chips">
+              <button type="button" class="chip" data-val="0.5" data-unit="MB">500 KB</button>
+              <button type="button" class="chip" data-val="1.0" data-unit="MB">1 MB</button>
+              <button type="button" class="chip active" data-val="2.0" data-unit="MB">2 MB</button>
+              <button type="button" class="chip" data-val="3.0" data-unit="MB">3 MB</button>
+              <button type="button" class="chip" data-val="5.0" data-unit="MB">5 MB</button>
+            </div>
+          </div>
+
+          <!-- Exact Byte Match Toggle -->
+          <div class="toggle-row">
+            <label class="switch-container">
+              <input type="checkbox" id="exact-byte-match" checked>
+              <span class="slider"></span>
+            </label>
+            <div class="toggle-desc">
+              <strong>Exact Byte Match</strong>
+              <span>Applies standard non-destructive JPEG comment padding so file size matches the target byte count precisely with 100% pixel fidelity.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lossless Mode Description -->
+        <div id="lossless-section" class="panel-section hidden">
+          <div class="info-banner">
+            <span class="banner-icon">💡</span>
+            <div>
+              <strong>Maximum Visual Fidelity Mode</strong>
+              <p>Converts HEIC at 98–100% quality using 4:4:4 chroma subsampling (no color subsampling or bleeding) while fully preserving Display P3 color gamut and EXIF metadata.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Match Original Description -->
+        <div id="match-original-section" class="panel-section hidden">
+          <div class="info-banner">
+            <span class="banner-icon">⚡</span>
+            <div>
+              <strong>Original Size Parity Mode</strong>
+              <p>Automatically measures each incoming HEIC file and optimizes the JPG output to match its exact original byte size.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Advanced Options Accordion -->
+        <details class="advanced-details">
+          <summary>⚙️ Advanced Fidelity & Color Settings</summary>
+          <div class="advanced-grid">
+            <label class="checkbox-label">
+              <input type="checkbox" id="opt-exif" checked>
+              <span>Preserve EXIF & Camera Metadata (Date, GPS, Aperture)</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="opt-icc" checked>
+              <span>Preserve Display P3 / Wide Color Gamut (Prevents washed-out colors)</span>
+            </label>
+            <div class="select-label-group">
+              <label for="opt-subsampling">Chroma Subsampling:</label>
+              <select id="opt-subsampling">
+                <option value="0" selected>4:4:4 (Sharpest details, zero color downsampling)</option>
+                <option value="1">4:2:2 (Balanced)</option>
+                <option value="2">4:2:0 (Standard web JPEG)</option>
+              </select>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <!-- Drag & Drop Zone -->
+      <div id="drop-zone" class="drop-zone">
+        <input type="file" id="file-input" accept=".heic,.heif,.HEIC,.HEIF" multiple class="file-hidden">
+        <div class="drop-content">
+          <div class="upload-icon">📁</div>
+          <h3>Drag and drop your HEIC / HEIF files here</h3>
+          <p>or <button type="button" id="browse-btn" class="browse-link">browse from your computer</button></p>
+          <div class="file-type-tags">
+            <span class="tag">iPhone .HEIC</span>
+            <span class="tag">Apple ProRAW / HEIF</span>
+            <span class="tag">Multi-File Batch</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress & Batch Action Bar -->
+      <div id="action-bar" class="action-bar hidden">
+        <div class="stats-summary">
+          <span id="queue-count">0 files queued</span>
+          <span id="queue-status" class="status-badge">Ready</span>
+        </div>
+        <div class="action-buttons">
+          <button id="convert-all-btn" class="btn btn-primary">
+            <span>🚀 Convert All</span>
+          </button>
+          <button id="download-zip-btn" class="btn btn-secondary hidden">
+            <span>📦 Download All as ZIP</span>
+          </button>
+          <button id="clear-all-btn" class="btn btn-ghost">
+            <span>Clear</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Results Grid -->
+      <div id="results-container" class="results-container hidden">
+        <h3>Converted Images</h3>
+        <div id="results-list" class="results-list"></div>
+      </div>
+    </main>
+
+    <!-- Feature Highlights Footer -->
+    <footer class="app-footer">
+      <div class="footer-feature">
+        <span class="feat-icon">🎯</span>
+        <div>
+          <h4>Exact MB Target</h4>
+          <p>Binary search + non-destructive COM padding achieves exact byte count.</p>
+        </div>
+      </div>
+      <div class="footer-feature">
+        <span class="feat-icon">🎨</span>
+        <div>
+          <h4>Vibrant Display P3 Colors</h4>
+          <p>Preserves Apple color profiles so images don't look dull or washed out.</p>
+        </div>
+      </div>
+      <div class="footer-feature">
+        <span class="feat-icon">📷</span>
+        <div>
+          <h4>Full EXIF Metadata</h4>
+          <p>Retains capture date, lens parameters, GPS geotags, and proper orientation.</p>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
