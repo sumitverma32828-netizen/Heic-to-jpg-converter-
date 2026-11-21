@@ -165,7 +165,7 @@ async def download_all_converted_zip(req: ZipDownloadRequest):
         raise HTTPException(status_code=400, detail="No file IDs specified.")
 
     zip_buffer = io.BytesIO()
-    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_STORED) as zip_file:
         for fid in req.file_ids:
             item = TEMP_STORAGE.get(fid)
             if item:
@@ -263,7 +263,7 @@ async def api_convert_batch(
         futures.append(f)
 
     zip_buffer = io.BytesIO()
-    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_STORED) as zip_file:
         for future in as_completed(futures):
             try:
                 out_name, data = future.result()

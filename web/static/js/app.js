@@ -240,7 +240,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const total = queuedFiles.length;
     let completed = 0;
     const startTime = Date.now();
-    const concurrency = parseInt(optConcurrency ? optConcurrency.value : 6, 10) || 6;
+    const concurrency = parseInt(optConcurrency ? optConcurrency.value : 12, 10) || 12;
 
     let index = 0;
 
