@@ -19,19 +19,24 @@ A high-performance Python and Web-based tool to convert Apple HEIC / HEIF images
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Quick Start (Use Anytime)
 
-### 1. Launch the Web Interface (1-Click)
+### 1. Launch from Desktop or Start Menu (Instant 1-Click)
 
-On Windows, simply double-click:
-```cmd
-run.bat
-```
-or run in PowerShell:
-```powershell
-.\run.ps1
-```
-The server will start at `http://127.0.0.1:8000` and automatically open in your default browser.
+A desktop shortcut and Start Menu shortcut have been installed:
+- **Desktop**: Double-click **"HEIC to JPG Converter"** on your Desktop.
+- **Start Menu**: Press the Windows Key, type **"HEIC"**, and press Enter.
+- **Project Folder**: Double-click [`Launch HEIC Converter.bat`](file:///d:/projects/new-project/Launch%20HEIC%20Converter.bat).
+
+> 💡 **Silent background start**: Starts instantly without opening an annoying black CMD terminal window, then automatically opens `http://127.0.0.1:8000` in your browser. If already running, it opens the browser tab immediately.
+
+### 2. Auto-Start with Windows (Optional)
+If you want the converter to always be ready in the background without needing to start it:
+- Double-click [`enable_autostart.bat`](file:///d:/projects/new-project/enable_autostart.bat)
+- To remove auto-start later, double-click [`disable_autostart.bat`](file:///d:/projects/new-project/disable_autostart.bat)
+
+### 3. Stop Background Server
+- Double-click [`stop.bat`](file:///d:/projects/new-project/stop.bat) to stop any running server instance.
 
 ---
 

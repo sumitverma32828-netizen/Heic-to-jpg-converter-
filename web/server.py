@@ -5,6 +5,7 @@ import os
 import time
 import uuid
 import zipfile
+import zipstream
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Optional, List
@@ -160,22 +161,30 @@ class ZipDownloadRequest(BaseModel):
 
 @app.post("/api/download-all-zip")
 async def download_all_converted_zip(req: ZipDownloadRequest):
-    """Package multiple already-converted files into a ZIP download."""
+    """Stream a ZIP of already-converted files directly — no buffering wait."""
     if not req.file_ids:
         raise HTTPException(status_code=400, detail="No file IDs specified.")
 
-    zip_buffer = io.BytesIO()
-    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_STORED) as zip_file:
-        for fid in req.file_ids:
-            item = TEMP_STORAGE.get(fid)
-            if item:
-                zip_file.writestr(item["filename"], item["data"])
+    # Collect valid items (fast dict lookups)
+    items = [TEMP_STORAGE[fid] for fid in req.file_ids if fid in TEMP_STORAGE]
+    if not items:
+        raise HTTPException(status_code=404, detail="No files found.")
 
-    zip_buffer.seek(0)
+    # zipstream-ng streams each file chunk-by-chunk — browser starts DL immediately
+    zs = zipstream.ZipStream(sized=True)
+    for item in items:
+        zs.add(item["data"], arcname=item["filename"], size=len(item["data"]))
+
+    # Compute exact ZIP size for Content-Length (enables instant progress bar in browser)
+    total_size = len(zs)
+
     return StreamingResponse(
-        zip_buffer,
+        iter(zs),
         media_type="application/zip",
-        headers={"Content-Disposition": 'attachment; filename="converted_heic_images.zip"'}
+        headers={
+            "Content-Disposition": 'attachment; filename="converted_heic_images.zip"',
+            "Content-Length": str(total_size),
+        }
     )
 
 

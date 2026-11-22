@@ -1,461 +1,278 @@
-document.addEventListener("DOMContentLoaded", () => {
+'use strict';
+
+document.addEventListener('DOMContentLoaded', () => {
   // Elements
-  const tabs = document.querySelectorAll(".tab-btn");
-  const targetSizeSection = document.getElementById("target-size-section");
-  const losslessSection = document.getElementById("lossless-section");
-  const matchOriginalSection = document.getElementById("match-original-section");
-
-  const targetValueInput = document.getElementById("target-value");
-  const targetUnitSelect = document.getElementById("target-unit");
-  const exactByteMatchCheck = document.getElementById("exact-byte-match");
-  const presetChips = document.querySelectorAll(".chip");
-
-  const optConcurrency = document.getElementById("opt-concurrency");
-  const concurrencyVal = document.getElementById("concurrency-val");
-  const optExif = document.getElementById("opt-exif");
-  const optIcc = document.getElementById("opt-icc");
-  const optSubsampling = document.getElementById("opt-subsampling");
-
-  const dropZone = document.getElementById("drop-zone");
-  const fileInput = document.getElementById("file-input");
-  const folderInput = document.getElementById("folder-input");
-  const browseBtn = document.getElementById("browse-btn");
-  const browseFolderBtn = document.getElementById("browse-folder-btn");
-
-  const batchProgressCard = document.getElementById("batch-progress-card");
-  const batchStatusText = document.getElementById("batch-status-text");
-  const batchSpeedText = document.getElementById("batch-speed-text");
-  const batchCounter = document.getElementById("batch-counter");
-  const progressBarFill = document.getElementById("progress-bar-fill");
-  const batchPercent = document.getElementById("batch-percent");
-  const batchEta = document.getElementById("batch-eta");
-
-  const actionBar = document.getElementById("action-bar");
-  const queueCount = document.getElementById("queue-count");
-  const queueStatus = document.getElementById("queue-status");
-  const autoDownloadCheck = document.getElementById("auto-download-check");
-  const convertAllBtn = document.getElementById("convert-all-btn");
-  const downloadZipBtn = document.getElementById("download-zip-btn");
-  const zipCount = document.getElementById("zip-count");
-  const clearAllBtn = document.getElementById("clear-all-btn");
-
-  const resultsContainer = document.getElementById("results-container");
-  const resultsList = document.getElementById("results-list");
-  const convertedCountBadge = document.getElementById("converted-count-badge");
-  const searchInput = document.getElementById("search-input");
+  const dropZone        = document.getElementById('drop-zone');
+  const fileInput       = document.getElementById('file-input');
+  const folderInput     = document.getElementById('folder-input');
+  const btnFiles        = document.getElementById('btn-files');
+  const btnFolder       = document.getElementById('btn-folder');
+  const settingsBar     = document.getElementById('settings-bar');
+  const targetValue     = document.getElementById('target-value');
+  const targetUnit      = document.getElementById('target-unit');
+  const chkExact        = document.getElementById('chk-exact');
+  const presets         = document.querySelectorAll('.preset');
+  const actionRow       = document.getElementById('action-row');
+  const queueLabel      = document.getElementById('queue-label');
+  const btnClear        = document.getElementById('btn-clear');
+  const btnConvert      = document.getElementById('btn-convert');
+  const btnConvertLabel = document.getElementById('btn-convert-label');
+  const progressWrap    = document.getElementById('progress-wrap');
+  const progressFill    = document.getElementById('progress-fill');
+  const progressText    = document.getElementById('progress-text');
+  const progressCounter = document.getElementById('progress-counter');
+  const resultsEl       = document.getElementById('results');
+  const resultsLabel    = document.getElementById('results-label');
+  const resultsList     = document.getElementById('results-list');
+  const btnDownloadZip  = document.getElementById('btn-download-zip');
 
   // State
-  let currentMode = "target_size";
-  let queuedFiles = [];
-  let convertedResults = [];
-  let isConverting = false;
+  let files = [];
+  let converted = [];
+  let busy = false;
 
-  // 1. Tab Mode Switcher
-  tabs.forEach(tab => {
-    tab.addEventListener("click", () => {
-      tabs.forEach(t => t.classList.remove("active"));
-      tab.classList.add("active");
-      currentMode = tab.dataset.mode;
+  // ── File Pickers ──────────────────────────────
+  btnFiles.addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+  btnFolder.addEventListener('click', e => { e.stopPropagation(); folderInput.click(); });
+  dropZone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => { addFiles(Array.from(fileInput.files)); fileInput.value = ''; });
+  folderInput.addEventListener('change', () => { addFiles(Array.from(folderInput.files)); folderInput.value = ''; });
 
-      targetSizeSection.classList.add("hidden");
-      losslessSection.classList.add("hidden");
-      matchOriginalSection.classList.add("hidden");
+  // ── Drag & Drop (including folders) ──────────
+  ['dragenter','dragover'].forEach(e => dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.add('drag-over'); }));
+  ['dragleave','drop'].forEach(e => dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.remove('drag-over'); }));
 
-      if (currentMode === "target_size") {
-        targetSizeSection.classList.remove("hidden");
-      } else if (currentMode === "lossless") {
-        losslessSection.classList.remove("hidden");
-      } else if (currentMode === "match_original") {
-        matchOriginalSection.classList.remove("hidden");
-      }
-    });
-  });
-
-  // 2. Preset Chips & Concurrency Slider
-  presetChips.forEach(chip => {
-    chip.addEventListener("click", () => {
-      presetChips.forEach(c => c.classList.remove("active"));
-      chip.classList.add("active");
-      targetValueInput.value = chip.dataset.val;
-      targetUnitSelect.value = chip.dataset.unit;
-    });
-  });
-
-  if (optConcurrency) {
-    optConcurrency.addEventListener("input", () => {
-      concurrencyVal.textContent = optConcurrency.value;
-    });
-  }
-
-  // 3. File & Folder Picker Events
-  browseBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    fileInput.click();
-  });
-
-  browseFolderBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    folderInput.click();
-  });
-
-  fileInput.addEventListener("change", () => {
-    const files = Array.from(fileInput.files).filter(isHeicFile);
-    if (files.length > 0) addFilesToQueue(files);
-    fileInput.value = "";
-  });
-
-  folderInput.addEventListener("change", () => {
-    const files = Array.from(folderInput.files).filter(isHeicFile);
-    if (files.length > 0) addFilesToQueue(files);
-    folderInput.value = "";
-  });
-
-  // 4. Drag and Drop with Recursive Folder Scanning
-  ["dragenter", "dragover"].forEach(eventName => {
-    dropZone.addEventListener(eventName, (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      dropZone.classList.add("drag-over");
-    });
-  });
-
-  ["dragleave", "drop"].forEach(eventName => {
-    dropZone.addEventListener(eventName, (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      dropZone.classList.remove("drag-over");
-    });
-  });
-
-  dropZone.addEventListener("drop", async (e) => {
-    const items = e.dataTransfer.items;
-    if (!items || items.length === 0) {
-      const files = Array.from(e.dataTransfer.files).filter(isHeicFile);
-      if (files.length > 0) addFilesToQueue(files);
-      return;
-    }
-
-    const collectedFiles = [];
-    const queue = [];
-
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
+  dropZone.addEventListener('drop', async ev => {
+    const collected = [];
+    const q = [];
+    for (const item of ev.dataTransfer.items) {
       if (item.webkitGetAsEntry) {
         const entry = item.webkitGetAsEntry();
-        if (entry) queue.push(entry);
-      } else if (item.kind === "file") {
+        if (entry) q.push(entry);
+      } else if (item.kind === 'file') {
         const f = item.getAsFile();
-        if (f && isHeicFile(f)) collectedFiles.push(f);
+        if (f && isHeic(f)) collected.push(f);
       }
     }
-
-    // Traverse directory tree
-    while (queue.length > 0) {
-      const entry = queue.shift();
+    while (q.length) {
+      const entry = q.shift();
       if (entry.isFile) {
-        const file = await getFileFromEntry(entry);
-        if (file && isHeicFile(file)) collectedFiles.push(file);
+        const f = await fileFromEntry(entry);
+        if (f && isHeic(f)) collected.push(f);
       } else if (entry.isDirectory) {
         const reader = entry.createReader();
-        const entries = await readAllDirectoryEntries(reader);
-        queue.push(...entries);
+        q.push(...await readDir(reader));
       }
     }
-
-    if (collectedFiles.length > 0) {
-      addFilesToQueue(collectedFiles);
-    } else {
-      alert("No HEIC / HEIF images were found in the dropped items.");
-    }
+    if (collected.length) addFiles(collected);
   });
 
-  function getFileFromEntry(entry) {
+  function fileFromEntry(entry) {
+    return new Promise(resolve => entry.file(f => resolve(f), () => resolve(null)));
+  }
+  function readDir(reader) {
     return new Promise(resolve => {
-      entry.file(f => resolve(f), () => resolve(null));
+      const all = [];
+      function batch() { reader.readEntries(entries => { if (!entries.length) return resolve(all); all.push(...entries); batch(); }, () => resolve(all)); }
+      batch();
     });
   }
 
-  function readAllDirectoryEntries(reader) {
-    return new Promise(resolve => {
-      const allEntries = [];
-      function readBatch() {
-        reader.readEntries(entries => {
-          if (entries.length === 0) {
-            resolve(allEntries);
-          } else {
-            allEntries.push(...entries);
-            readBatch();
-          }
-        }, () => resolve(allEntries));
+  // ── Presets ───────────────────────────────────
+  presets.forEach(btn => {
+    btn.addEventListener('click', () => {
+      presets.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const v = btn.dataset.v;
+      if (v === '0') {
+        targetValue.value = '';
+        targetValue.placeholder = 'max';
+        targetUnit.value = 'MB';
+      } else {
+        targetValue.value = v;
+        targetValue.placeholder = '';
+        targetUnit.value = btn.dataset.u;
       }
-      readBatch();
     });
-  }
-
-  function isHeicFile(file) {
-    const ext = (file.name.split(".").pop() || "").toLowerCase();
-    return ext === "heic" || ext === "heif";
-  }
-
-  function addFilesToQueue(files) {
-    queuedFiles.push(...files);
-    updateActionBar();
-  }
-
-  function updateActionBar() {
-    if (queuedFiles.length > 0) {
-      actionBar.classList.remove("hidden");
-      queueCount.textContent = `${queuedFiles.length} file${queuedFiles.length > 1 ? "s" : ""} queued`;
-      queueStatus.textContent = "Ready to convert";
-      queueStatus.style.background = "rgba(16, 185, 129, 0.15)";
-      queueStatus.style.color = "var(--accent-green)";
-    } else {
-      actionBar.classList.add("hidden");
-    }
-  }
-
-  clearAllBtn.addEventListener("click", () => {
-    if (isConverting) return;
-    queuedFiles = [];
-    convertedResults = [];
-    updateActionBar();
-    resultsList.innerHTML = "";
-    resultsContainer.classList.add("hidden");
-    batchProgressCard.classList.add("hidden");
-    downloadZipBtn.classList.add("hidden");
   });
 
-  // 5. Parallel Batch Execution Pool
-  convertAllBtn.addEventListener("click", async () => {
-    if (queuedFiles.length === 0 || isConverting) return;
+  targetValue.addEventListener('input', () => presets.forEach(b => b.classList.remove('active')));
 
-    isConverting = true;
-    convertAllBtn.disabled = true;
-    clearAllBtn.disabled = true;
-    convertAllBtn.innerHTML = "<span>⏳ Converting...</span>";
-
-    batchProgressCard.classList.remove("hidden");
-    resultsContainer.classList.remove("hidden");
-
-    const total = queuedFiles.length;
-    let completed = 0;
-    const startTime = Date.now();
-    const concurrency = parseInt(optConcurrency ? optConcurrency.value : 12, 10) || 12;
-
-    let index = 0;
-
-    async function worker() {
-      while (index < total) {
-        const fileIdx = index++;
-        const file = queuedFiles[fileIdx];
-
-        await convertSingleFile(file);
-        completed++;
-
-        // Update progress UI
-        const percent = Math.round((completed / total) * 100);
-        progressBarFill.style.width = `${percent}%`;
-        batchPercent.textContent = `${percent}% completed`;
-        batchCounter.textContent = `${completed} / ${total}`;
-
-        const elapsedSec = (Date.now() - startTime) / 1000;
-        const speed = elapsedSec > 0 ? (completed / elapsedSec).toFixed(1) : "0.0";
-        batchSpeedText.textContent = `${speed} files/s`;
-
-        const remaining = total - completed;
-        const etaSec = speed > 0 ? Math.ceil(remaining / parseFloat(speed)) : 0;
-        batchEta.textContent = `Estimated remaining: ~${etaSec}s`;
-      }
-    }
-
-    // Launch concurrent worker pool
-    const workers = [];
-    for (let i = 0; i < Math.min(concurrency, total); i++) {
-      workers.push(worker());
-    }
-    await Promise.all(workers);
-
-    // Finalize
-    isConverting = false;
-    convertAllBtn.disabled = false;
-    clearAllBtn.disabled = false;
-    convertAllBtn.innerHTML = "<span>⚡ 1-Click Convert & Download All</span>";
-    batchStatusText.textContent = "Batch Complete!";
-    document.getElementById("batch-status-icon").className = "";
-    document.getElementById("batch-status-icon").textContent = "✅";
-    batchEta.textContent = "Finished!";
-
-    if (convertedResults.length > 0) {
-      downloadZipBtn.classList.remove("hidden");
-      zipCount.textContent = convertedResults.length;
-
-      // 1-Click Auto Download All if enabled
-      if (autoDownloadCheck && autoDownloadCheck.checked) {
-        batchStatusText.textContent = "Batch Complete! Auto-downloading...";
-        await triggerBatchDownload();
-      }
-    }
-  });
-
-  async function convertSingleFile(file) {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("mode", currentMode);
-
-    if (currentMode === "target_size") {
-      const val = parseFloat(targetValueInput.value) || 2.0;
-      if (targetUnitSelect.value === "MB") {
-        formData.append("target_mb", val);
-      } else {
-        formData.append("target_kb", val);
-      }
-      formData.append("exact_bytes", exactByteMatchCheck.checked);
-    }
-
-    formData.append("preserve_exif", optExif.checked);
-    formData.append("preserve_icc", optIcc.checked);
-    formData.append("chroma_subsampling", parseInt(optSubsampling.value, 10));
-
-    try {
-      const res = await fetch("/api/convert", {
-        method: "POST",
-        body: formData
-      });
-      const data = await res.json();
-      if (data.success) {
-        convertedResults.push(data);
-        convertedCountBadge.textContent = convertedResults.length;
-        renderResultCard(data);
-      } else {
-        renderErrorCard(file.name, data.error);
-      }
-    } catch (err) {
-      renderErrorCard(file.name, err.message);
-    }
+  // ── File Queue ────────────────────────────────
+  function isHeic(f) { return /\.(heic|heif)$/i.test(f.name); }
+  function addFiles(newFiles) {
+    const heic = newFiles.filter(isHeic);
+    files.push(...heic);
+    updateUI();
   }
 
-  function renderResultCard(data) {
-    const card = document.createElement("div");
-    card.className = "result-card";
-    card.dataset.filename = data.filename.toLowerCase();
-
-    const exactBadge = data.is_exact_match 
-      ? `<span class="badge-exact">🎯 EXACT MATCH</span>` 
-      : "";
-
-    const paddedBadge = data.padded_bytes > 0
-      ? `<span title="Non-destructive JPEG COM metadata padding">+${data.padded_bytes.toLocaleString()} bytes padding</span>`
-      : "";
-
-    card.innerHTML = `
-      <div class="result-info">
-        <div class="result-filename">${escapeHtml(data.filename)}</div>
-        <div class="result-meta">
-          <span class="badge-size">${formatBytes(data.original_bytes)} ➔ ${formatBytes(data.final_bytes)}</span>
-          <span class="badge-quality">Q=${data.quality_used}</span>
-          <span>${data.width} × ${data.height}</span>
-          ${exactBadge}
-          ${paddedBadge}
-        </div>
-      </div>
-      <div>
-        <a href="${data.download_url}" class="btn btn-secondary" download="${escapeHtml(data.filename)}">
-          ⬇️ Download
-        </a>
-      </div>
-    `;
-    resultsList.prepend(card);
-  }
-
-  function renderErrorCard(fileName, errorMsg) {
-    const card = document.createElement("div");
-    card.className = "result-card";
-    card.style.borderColor = "rgba(239, 68, 68, 0.4)";
-    card.innerHTML = `
-      <div class="result-info">
-        <div class="result-filename" style="color: #f87171;">⚠️ ${escapeHtml(fileName)}</div>
-        <div class="result-meta" style="color: #fca5a5;">${escapeHtml(errorMsg)}</div>
-      </div>
-    `;
-    resultsList.prepend(card);
-  }
-
-  // 6. One-Click Download All Function (Handles Single JPG or Consolidated ZIP)
-  async function triggerBatchDownload() {
-    if (convertedResults.length === 0) return;
-
-    // If only 1 file was converted, download that single JPG directly
-    if (convertedResults.length === 1) {
-      const item = convertedResults[0];
-      const a = document.createElement("a");
-      a.href = item.download_url;
-      a.download = item.filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+  function updateUI() {
+    if (files.length === 0) {
+      settingsBar.classList.add('hidden');
+      actionRow.classList.add('hidden');
       return;
     }
+    settingsBar.classList.remove('hidden');
+    actionRow.classList.remove('hidden');
+    queueLabel.textContent = `${files.length} photo${files.length !== 1 ? 's' : ''} ready`;
+  }
 
-    // For multiple files, bundle into instant ZIP
-    downloadZipBtn.innerHTML = "<span>⏳ Packaging ZIP...</span>";
-    downloadZipBtn.disabled = true;
+  btnClear.addEventListener('click', () => {
+    if (busy) return;
+    files = []; converted = [];
+    resultsList.innerHTML = '';
+    progressWrap.classList.add('hidden');
+    resultsEl.classList.add('hidden');
+    btnDownloadZip.classList.add('hidden');
+    updateUI();
+  });
+
+  // ── Conversion ────────────────────────────────
+  btnConvert.addEventListener('click', async () => {
+    if (!files.length || busy) return;
+    busy = true;
+    btnConvert.disabled = true;
+    btnConvertLabel.textContent = '⏳ Converting…';
+
+    converted = [];
+    resultsList.innerHTML = '';
+    resultsEl.classList.remove('hidden');
+    progressWrap.classList.remove('hidden');
+    progressFill.style.width = '0%';
+    progressText.textContent = 'Starting…';
+
+    const total = files.length;
+    let done = 0;
+    const startTime = Date.now();
+
+    // Resolve target
+    const rawV = parseFloat(targetValue.value);
+    let targetMb = isNaN(rawV) || rawV === 0 ? null : (targetUnit.value === 'KB' ? rawV / 1024 : rawV);
+
+    // Dispatch up to 12 concurrent requests
+    let idx = 0;
+    async function worker() {
+      while (idx < total) {
+        const i = idx++;
+        await convertOne(files[i], targetMb);
+        done++;
+        const pct = Math.round((done / total) * 100);
+        progressFill.style.width = pct + '%';
+        progressCounter.textContent = `${done} / ${total}`;
+        const sec = (Date.now() - startTime) / 1000;
+        const fps = sec > 0 ? (done / sec).toFixed(1) : '—';
+        progressText.textContent = done < total ? `Converting… (${fps} photos/sec)` : `Done! ${fps} photos/sec`;
+      }
+    }
+
+    const workers = Array.from({ length: Math.min(12, total) }, () => worker());
+    await Promise.all(workers);
+
+    busy = false;
+    btnConvert.disabled = false;
+    btnConvertLabel.textContent = '⚡ Convert & Download All';
+    resultsLabel.textContent = `${converted.length} converted`;
+
+    if (converted.length > 0) {
+      btnDownloadZip.classList.remove('hidden');
+      // Auto-download
+      if (converted.length === 1) {
+        triggerDirectDownload(converted[0].download_url, converted[0].filename);
+      } else {
+        await downloadZip();
+      }
+    }
+  });
+
+  async function convertOne(file, targetMb) {
+    const fd = new FormData();
+    fd.append('file', file);
+    if (targetMb !== null) {
+      fd.append('mode', 'target_size');
+      fd.append('target_mb', targetMb);
+      fd.append('exact_bytes', chkExact.checked);
+    } else {
+      fd.append('mode', 'lossless');
+    }
+    fd.append('preserve_exif', true);
+    fd.append('preserve_icc', true);
+    fd.append('chroma_subsampling', 0);
 
     try {
-      const fileIds = convertedResults.map(r => r.file_id);
-      const res = await fetch("/api/download-all-zip", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ file_ids: fileIds })
-      });
-
-      if (!res.ok) throw new Error("ZIP creation failed");
-
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `converted_${convertedResults.length}_photos.zip`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (err) {
-      alert("Failed to download ZIP: " + err.message);
-    } finally {
-      downloadZipBtn.innerHTML = `<span>📦 Download ZIP (${convertedResults.length})</span>`;
-      downloadZipBtn.disabled = false;
+      const res = await fetch('/api/convert', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.success) {
+        converted.push(data);
+        addResultCard(data);
+      } else {
+        addErrorCard(file.name, data.error || 'Conversion failed');
+      }
+    } catch (e) {
+      addErrorCard(file.name, e.message);
     }
   }
 
-  downloadZipBtn.addEventListener("click", triggerBatchDownload);
+  // ── Result Cards ─────────────────────────────
+  function addResultCard(d) {
+    const card = document.createElement('div');
+    card.className = 'result-card';
+    card.innerHTML = `
+      <div class="result-info">
+        <div class="result-name">${esc(d.filename)}</div>
+        <div class="result-meta">
+          <span>${fmt(d.original_bytes)} → <strong>${fmt(d.final_bytes)}</strong></span>
+          <span class="badge-q">Q=${d.quality_used}</span>
+          ${d.is_exact_match ? '<span class="badge-exact">Exact ✓</span>' : ''}
+        </div>
+      </div>
+      <a href="${d.download_url}" class="btn-dl" download="${esc(d.filename)}">↓ Download</a>
+    `;
+    resultsList.prepend(card);
+  }
 
-  // 7. Search Filter in Converted Results
-  if (searchInput) {
-    searchInput.addEventListener("input", () => {
-      const term = searchInput.value.trim().toLowerCase();
-      const cards = resultsList.querySelectorAll(".result-card");
-      cards.forEach(card => {
-        const name = card.dataset.filename || "";
-        card.style.display = name.includes(term) ? "flex" : "none";
+  function addErrorCard(name, msg) {
+    const card = document.createElement('div');
+    card.className = 'result-card error';
+    card.innerHTML = `<div class="result-info"><div class="result-name">⚠ ${esc(name)}</div><div class="result-meta">${esc(msg)}</div></div>`;
+    resultsList.prepend(card);
+  }
+
+  // ── ZIP Download ──────────────────────────────
+  btnDownloadZip.addEventListener('click', downloadZip);
+
+  async function downloadZip() {
+    if (!converted.length) return;
+    btnDownloadZip.textContent = '⏳ Packaging…';
+    btnDownloadZip.disabled = true;
+    try {
+      const res = await fetch('/api/download-all-zip', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file_ids: converted.map(c => c.file_id) })
       });
-    });
+      if (!res.ok) throw new Error('ZIP failed');
+      const blob = await res.blob();
+      triggerDirectDownload(URL.createObjectURL(blob), `converted_${converted.length}_photos.zip`);
+    } catch (e) {
+      alert('ZIP download failed: ' + e.message);
+    } finally {
+      btnDownloadZip.textContent = `📦 Download All as ZIP`;
+      btnDownloadZip.disabled = false;
+    }
   }
 
-  // Helpers
-  function formatBytes(bytes) {
-    if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(2) + " MB";
-    return (bytes / 1024).toFixed(1) + " KB";
+  function triggerDirectDownload(url, filename) {
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a);
+    a.click(); a.remove();
   }
 
-  function escapeHtml(str) {
-    return (str || "").replace(/[&<>"']/g, function(m) {
-      return {
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
-      }[m];
-    });
+  // ── Helpers ───────────────────────────────────
+  function fmt(bytes) {
+    return bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + ' MB' : (bytes / 1024).toFixed(0) + ' KB';
+  }
+  function esc(s) {
+    return (s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   }
 });

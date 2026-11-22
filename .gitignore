@@ -6,6 +6,7 @@ __pycache__/
 venv/
 env/
 *.egg-info/
+.server.pid
 
 # Tests & temporary generated files
 tests/fixtures/*.jpg
