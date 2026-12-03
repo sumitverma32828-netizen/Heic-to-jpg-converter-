@@ -3,101 +3,310 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HEIC to JPG Converter</title>
+  <title>HEIC → JPG Studio — High-Speed Precision Converter</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/lenis@latest/dist/lenis.css">
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
-  <div class="page">
+  <!-- Ambient Animated Background -->
+  <div class="bg-canvas" aria-hidden="true">
+    <canvas id="particle-canvas"></canvas>
+    <div class="aurora-orb orb-1"></div>
+    <div class="aurora-orb orb-2"></div>
+    <div class="aurora-orb orb-3"></div>
+    <div class="grid-overlay"></div>
+  </div>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
-    <!-- Header -->
-    <header>
-      <h1>HEIC → JPG</h1>
-      <p>Convert your iPhone photos to JPG instantly. Set a target size, we handle the rest.</p>
+  <!-- Top Navigation / Telemetry Bar -->
+  <nav class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="4"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+        </div>
+        <span class="brand-name">HEIC<span class="brand-arrow">→</span>JPG</span>
+        <span class="brand-tag">STUDIO</span>
+      </div>
+
+      <div class="topbar-right">
+        <div class="theme-switcher" role="group" aria-label="Color Theme">
+          <button type="button" class="theme-btn active" data-theme="obsidian" title="Obsidian Dark">🌑</button>
+          <button type="button" class="theme-btn" data-theme="cyberpunk" title="Cyberpunk Neon">⚡</button>
+          <button type="button" class="theme-btn" data-theme="light" title="Minimal Light">☀️</button>
+        </div>
+        <div class="telemetry-pill" id="engine-status" title="Backend Worker Engine Status">
+          <span class="status-dot"></span>
+          <span id="engine-status-text">Connecting engine…</span>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page">
+    <!-- Hero Header -->
+    <header class="hero reveal-up">
+      <div class="hero-badge">
+        <span class="sparkle">✦</span> Multi-Core Precision Image Pipeline
+      </div>
+      <h1>Convert HEIC to JPG<br><span class="gradient-text">at Studio Speed.</span></h1>
+      <p>Zero-compromise iPhone photo conversion with exact-byte targeting, 4:4:4 chroma fidelity, and full EXIF &amp; ICC color preservation.</p>
+
+      <div class="feature-pills">
+        <span class="pill">⚡ Parallel Thread Pool</span>
+        <span class="pill">🎯 Exact-Byte Padding</span>
+        <span class="pill">🎨 4:4:4 Chroma + ICC</span>
+      </div>
     </header>
 
-    <!-- Drop Zone -->
-    <div id="drop-zone" class="drop-zone">
+    <!-- Drop Zone Card -->
+    <section id="drop-zone" class="drop-zone glass-card reveal-up" style="--delay: 0.08s">
       <input type="file" id="file-input" accept=".heic,.heif,.HEIC,.HEIF" multiple hidden>
       <input type="file" id="folder-input" webkitdirectory directory multiple hidden>
 
-      <div class="drop-icon">📷</div>
-      <h2>Drop your HEIC photos here</h2>
-      <p class="drop-hint">Or choose how to add them:</p>
-      <div class="drop-buttons">
-        <button id="btn-files" class="btn-outline">Select Files</button>
-        <button id="btn-folder" class="btn-outline">Select Folder</button>
+      <div class="drop-glow" aria-hidden="true"></div>
+      <div class="drop-rings" aria-hidden="true">
+        <span></span><span></span><span></span>
       </div>
-    </div>
 
-    <!-- Settings Bar (shown after files picked) -->
-    <div id="settings-bar" class="settings-bar hidden">
-      <div class="setting-group">
-        <label>Target size per photo</label>
-        <div class="size-input">
-          <input type="number" id="target-value" value="2" min="0.1" max="100" step="0.5">
-          <select id="target-unit">
-            <option value="MB" selected>MB</option>
-            <option value="KB">KB</option>
-          </select>
+      <div class="drop-content">
+        <div class="drop-icon-wrap">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <h2>Drop HEIC / HEIF photos or folders</h2>
+        <p class="drop-hint">Drag &amp; drop anywhere on the page, or browse from your device</p>
+        <div class="drop-buttons">
+          <button type="button" id="btn-files" class="btn-glass">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Select Files
+          </button>
+          <button type="button" id="btn-folder" class="btn-glass">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            Select Folder
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Queued Files Preview Strip -->
+    <section id="queue-panel" class="queue-panel glass-card hidden">
+      <div class="queue-header">
+        <div class="queue-title">
+          <span class="queue-count-badge" id="queue-count-badge">0</span>
+          <div>
+            <strong id="queue-label">0 photos ready</strong>
+            <span class="queue-sub" id="queue-total-size">0 MB total</span>
+          </div>
+        </div>
+        <button type="button" id="btn-clear" class="btn-ghost-danger">Clear Queue</button>
+      </div>
+      <div id="queue-list" class="queue-list" data-lenis-prevent></div>
+    </section>
+
+    <!-- Studio Control Deck (Settings Bar) -->
+    <section id="settings-bar" class="settings-bar glass-card hidden">
+      <div class="deck-header">
+        <h3>Conversion Pipeline</h3>
+        <span class="deck-badge">Smart Encoder</span>
+      </div>
+
+      <!-- Mode Switcher -->
+      <div class="mode-tabs" role="tablist" aria-label="Conversion Mode">
+        <button type="button" class="mode-tab active" data-mode="target_size" role="tab" aria-selected="true">
+          🎯 Target Size
+        </button>
+        <button type="button" class="mode-tab" data-mode="match_original" role="tab" aria-selected="false">
+          ⚖️ Match Original
+        </button>
+        <button type="button" class="mode-tab" data-mode="lossless" role="tab" aria-selected="false">
+          💎 Max Quality
+        </button>
+      </div>
+
+      <!-- Live Pipeline Flow Visualizer -->
+      <div class="pipeline-viz" id="pipeline-viz" aria-label="Active Conversion Pipeline">
+        <div class="pipe-node active"><span class="pipe-dot"></span>HEIC Decode</div>
+        <div class="pipe-link"><span></span></div>
+        <div class="pipe-node active" id="pipe-chroma"><span class="pipe-dot"></span>4:4:4 Chroma</div>
+        <div class="pipe-link"><span></span></div>
+        <div class="pipe-node active" id="pipe-meta"><span class="pipe-dot"></span>EXIF + ICC</div>
+        <div class="pipe-link"><span></span></div>
+        <div class="pipe-node active" id="pipe-mode"><span class="pipe-dot"></span>Exact 2 MB</div>
+      </div>
+
+      <!-- Target Size Controls -->
+      <div id="target-controls" class="target-controls">
+        <div class="setting-row">
+          <div class="setting-group">
+            <label for="target-value">Target size per photo</label>
+            <div class="size-input">
+              <input type="number" id="target-value" value="2" min="0.1" max="100" step="0.5">
+              <select id="target-unit" aria-label="Size Unit">
+                <option value="MB" selected>MB</option>
+                <option value="KB">KB</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-group flex-1">
+            <label>Quick presets</label>
+            <div class="presets">
+              <button type="button" class="preset" data-v="500" data-u="KB">500 KB</button>
+              <button type="button" class="preset" data-v="1" data-u="MB">1 MB</button>
+              <button type="button" class="preset active" data-v="2" data-u="MB">2 MB</button>
+              <button type="button" class="preset" data-v="5" data-u="MB">5 MB</button>
+              <button type="button" class="preset" data-v="10" data-u="MB">10 MB</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="slider-wrap">
+          <input type="range" id="target-slider" class="neon-slider" min="0.2" max="15" step="0.2" value="2" aria-label="Target size slider">
+          <div class="estimate-pill" id="estimate-pill">~2.0 MB estimated output</div>
         </div>
       </div>
 
-      <div class="setting-group">
-        <label>Quick presets</label>
-        <div class="presets">
-          <button class="preset" data-v="1" data-u="MB">1 MB</button>
-          <button class="preset active" data-v="2" data-u="MB">2 MB</button>
-          <button class="preset" data-v="5" data-u="MB">5 MB</button>
-          <button class="preset" data-v="10" data-u="MB">10 MB</button>
-          <button class="preset" data-v="0" data-u="MB">Original quality</button>
+      <!-- Exact Byte Switch -->
+      <div id="exact-row" class="switch-row">
+        <div class="switch-info">
+          <span class="switch-title">Exact-byte matching</span>
+          <span class="hint">Pads JPEG comment segments to hit your exact byte target without altering pixels</span>
         </div>
-      </div>
-
-      <div class="setting-group">
-        <label>
-          <input type="checkbox" id="chk-exact" checked> Match size exactly
+        <label class="toggle-switch">
+          <input type="checkbox" id="chk-exact" checked>
+          <span class="toggle-track"></span>
         </label>
-        <span class="hint">Pads to exact byte count without touching pixels</span>
       </div>
-    </div>
 
-    <!-- Convert Button + Queue Info -->
-    <div id="action-row" class="action-row hidden">
-      <div class="queue-info">
-        <span id="queue-label">0 photos ready</span>
-        <button id="btn-clear" class="btn-link">Clear</button>
+      <!-- Advanced Pro Settings Accordion -->
+      <div class="accordion">
+        <button type="button" id="btn-advanced" class="accordion-trigger" aria-expanded="false">
+          <span>⚙️ Pro Pipeline Options (Chroma, EXIF, ICC)</span>
+          <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div id="advanced-panel" class="accordion-content">
+          <div class="pro-grid">
+            <div class="setting-group">
+              <label>Chroma Subsampling</label>
+              <div class="segmented" id="chroma-group">
+                <button type="button" class="seg-btn active" data-chroma="0">4:4:4 Sharpest</button>
+                <button type="button" class="seg-btn" data-chroma="1">4:2:2 Balanced</button>
+                <button type="button" class="seg-btn" data-chroma="2">4:2:0 Compact</button>
+              </div>
+            </div>
+
+            <div class="pro-toggles">
+              <label class="mini-check">
+                <input type="checkbox" id="chk-exif" checked>
+                <span>Preserve EXIF Metadata</span>
+              </label>
+              <label class="mini-check">
+                <input type="checkbox" id="chk-icc" checked>
+                <span>Preserve ICC Color Profile</span>
+              </label>
+            </div>
+          </div>
+        </div>
       </div>
-      <button id="btn-convert" class="btn-convert">
+    </section>
+
+    <!-- Primary Convert Action -->
+    <div id="action-row" class="action-row hidden">
+      <button type="button" id="btn-convert" class="btn-convert magnetic-btn">
+        <span class="btn-shine" aria-hidden="true"></span>
         <span id="btn-convert-label">⚡ Convert &amp; Download All</span>
       </button>
     </div>
 
-    <!-- Progress -->
-    <div id="progress-wrap" class="progress-wrap hidden">
+    <!-- Live Progress HUD -->
+    <section id="progress-wrap" class="progress-wrap glass-card hidden">
+      <div class="progress-top">
+        <div class="progress-status">
+          <span class="spinner-dot" id="progress-spinner"></span>
+          <span id="progress-text">Starting…</span>
+        </div>
+        <span class="mono-counter" id="progress-counter">0 / 0</span>
+      </div>
       <div class="progress-bar">
         <div id="progress-fill" class="progress-fill" style="width:0%"></div>
       </div>
-      <div class="progress-meta">
-        <span id="progress-text">Starting…</span>
-        <span id="progress-counter">0 / 0</span>
+      <div class="progress-stats" id="progress-stats">
+        <div class="stat-chip"><span>Speed</span><strong id="stat-speed">—</strong></div>
+        <div class="stat-chip"><span>Output</span><strong id="stat-output">0 MB</strong></div>
+        <div class="stat-chip"><span>Avg Quality</span><strong id="stat-quality">—</strong></div>
+        <div class="stat-chip"><span>Exact</span><strong id="stat-exact">0</strong></div>
       </div>
-    </div>
+    </section>
 
-    <!-- Results -->
-    <div id="results" class="results hidden">
+    <!-- Results Feed -->
+    <section id="results" class="results hidden">
       <div class="results-header">
-        <span id="results-label">0 converted</span>
-        <button id="btn-download-zip" class="btn-zip hidden">📦 Download All as ZIP</button>
+        <div class="results-title">
+          <h3>Converted Output</h3>
+          <span id="results-label" class="results-badge">0 converted</span>
+        </div>
+        <div class="results-controls">
+          <div class="view-toggle" role="group" aria-label="Results Layout">
+            <button type="button" class="view-btn active" data-view="list" title="List View">☰ List</button>
+            <button type="button" class="view-btn" data-view="grid" title="Thumbnail Grid View">⊞ Grid</button>
+          </div>
+          <button type="button" id="btn-download-zip" class="btn-zip hidden magnetic-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download All as ZIP
+          </button>
+        </div>
       </div>
-      <div id="results-list" class="results-list"></div>
-    </div>
+      <div id="results-list" class="results-list" data-lenis-prevent></div>
+    </section>
+  </main>
 
+  <!-- Image Preview Lightbox Modal -->
+  <div id="preview-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-card glass-card">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <h4 id="modal-title">Preview</h4>
+          <span id="modal-meta" class="mono-meta"></span>
+        </div>
+        <button type="button" id="modal-close" class="btn-icon" aria-label="Close preview">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body">
+        <div class="compare-stage" id="compare-stage">
+          <img id="modal-img" src="" alt="Converted JPG Preview" title="Click to toggle 2× zoom">
+          <div class="compare-overlay" id="compare-overlay">
+            <img id="modal-img-sharp" src="" alt="" aria-hidden="true">
+            <span class="compare-tag left">Converted JPG</span>
+          </div>
+          <span class="compare-tag right">Detail Enhance</span>
+          <div class="compare-divider" id="compare-divider"></div>
+          <input type="range" id="compare-range" class="compare-range" min="0" max="100" value="50" aria-label="Split comparison slider">
+        </div>
+      </div>
+      <div class="modal-exif" id="modal-exif"></div>
+      <div class="modal-footer">
+        <span class="modal-hint">Drag slider to compare · Click image to zoom · ← → to switch</span>
+        <a id="modal-dl" href="#" download="" class="btn-glass">↓ Download JPG</a>
+      </div>
+    </div>
   </div>
 
+  <!-- Toast Notification Stack -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/lenis@latest/dist/lenis.min.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
 </html>
